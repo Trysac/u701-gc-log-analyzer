@@ -1,12 +1,11 @@
 package io.github.trysac.gc_log_analyzer;
 
-/** The input is empty or holds only whitespace. */
-public final class BlankInputException extends IllegalArgumentException {
-
+/** Thrown when an input line is blank after trimming. */
+public final class BlankInputException extends GcLogException {
   private static final long serialVersionUID = 1L;
 
-  /** Creates the exception with the message {@code input is blank}. */
+  /** Creates the exception. */
   public BlankInputException() {
-    super("input is blank");
+    super("input line is blank");
   }
 }

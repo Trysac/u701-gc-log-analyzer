@@ -1,0 +1,6 @@
+[0.010s][info][gc] Using G1
+[0.100s][info][gc] GC(0) Pause Young (Normal) (G1 Evacuation Pause) 10M->5M(100M) 1.234ms
+[0.200s][info][gc] GC(1) Pause Young (Normal) (G1 Evacuation Pause) 15M->6M(100M) 2.345ms
+[0.300s][info][gc] GC(2) Pause Young (Normal) (G1 Evacuation Pause) 20M->7M(100M) 3.456ms
+[1.000s][info][gc] GC(3) Pause Full (System.gc()) 30M->10M(100M) 5.678ms
+[1.500s][info][gc] GC(4) Pause Young (Normal) (G1 Evacuation Pause) 15M->8M(100M) 1.111ms

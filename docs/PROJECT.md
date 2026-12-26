@@ -1,26 +1,32 @@
-# Project record
+# Project
 
 ## Objective
 
-Parses unified JVM logs from G1, ZGC and Parallel collectors and gives pause figures, causes and tuning advice with evidence
+GC Log Analyzer reads unified JVM garbage collection logs (JDK 9+) and computes the figures that matter: pause count, total pause time, P50/P99/max pause, allocation rate and non-pause fraction. It gives tuning advice only when lines of the log support it.
 
 ## Scope
 
-- In scope: the public API documented in [README.md](../README.md), documented and tested.
-- Out of scope: anything that needs dependencies or I/O without an accepted ADR.
+- Parse unified JVM GC logs from G1, ZGC and Parallel collectors, including optional decorations such as uptime and ISO date and padded tags.
+- Parse `Pause Young`, `Pause Full` and ZGC pauses `Pause Mark Start`, `Pause Mark End` and `Pause Relocate Start`; concurrent phases are counted as unrecognized lines rather than pauses.
+- Compute summary statistics using nearest-rank percentiles.
+- Produce advice with IDs `full-gc`, `evacuation-failure`, `zgc-stall` and `possible-leak`, with supporting log lines where the parser collected them.
+- Provide a CLI (`io.github.trysac.gc_log_analyzer.Main`) with text and JSON output and exit codes 0, 1 and 2.
 
-## Timeline
+## Out of scope
 
-| Date | Event |
-|---|---|
-| 2026 | Repository created from the factory utility template. |
+- Logs from before JDK 9.
+- Charts or graphical output.
+- Shenandoah and other collectors not listed above.
+- Changing JVM flags or executing any action on the JVM being analyzed.
 
-## Effort metrics
+## License
 
-Measured values only; a value that has not been measured stays "pending measurement".
+MIT
 
-| Metric | Value |
-|---|---|
-| Tokens (input / output) | pending measurement |
-| Hours (human) | pending measurement |
-| Cost (USD) | pending measurement |
+## Contributing
+
+Open an issue or pull request on GitHub.
+
+## Contact
+
+Open an issue on GitHub.

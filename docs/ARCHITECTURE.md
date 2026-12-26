@@ -1,31 +1,26 @@
 # Architecture
 
-## Purpose
+## Overview
 
-`io.github.trysac:gc-log-analyzer` is a small, dependency-free Java library: Parses unified JVM logs from G1, ZGC and Parallel collectors and gives pause figures, causes and tuning advice with evidence
+The GC Log Analyzer is a Java library and CLI for parsing unified JVM logs. It follows a pipeline of parsing, statistics computation, and advice generation.
 
-## Shape
+## Components
 
-```text
-caller code --> package io.github.trysac.gc_log_analyzer (src/main/java)
-                    |
-                    +-- final classes with static, pure functions; no I/O, no global mutable state
-                    +-- package-private helpers (optional)
-```
+- `GcLogParser`: reads lines from a stream, checks for collector indicators, extracts decorations (uptime, ISO date, tags), and attempts to parse GC events. It enforces a maximum line length and does not retain raw lines except for evidence needed for advice. It collects unrecognized lines (first 5) and evidence for advice types.
+- `GcEvent`: immutable representation of a single GC event with fields for event ID, collector, kind, cause, heap statistics, duration, and uptime.
+- `GcSummary`: computes aggregate statistics from a list of events: total pause time, percentiles (nearest-rank), max pause, allocation rate, and non-pause fraction.
+- `Advisor`: generates a list of `Advice` objects based on event types and causes. Advice includes an ID, human-readable text, and supporting log lines.
+- `Main`: command-line entry point. Parses arguments, reads a log file, runs the pipeline, and outputs either text or JSON.
 
-- **Public API**: every `public` class and member of the package. Package-private classes may
-  change without a major version.
-- **Errors**: invalid input throws an `IllegalArgumentException` subclass of the library (such as
-  `BlankInputException`) documented with `@throws`; null arguments throw `NullPointerException`.
-  The library never prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept an `InputStream`, a `Reader` or a small
-  interface instead of opening resources, and record the choice in an ADR.
+## Design decisions
 
-## Quality contract
+- **Streaming-friendly parsing**: The parser processes lines one at a time and does not store all raw lines. Only lines that are evidence for advice are retained (up to a limit).
+- **Nearest-rank percentile**: The README documents the percentile rule.
+- **No global logging configuration**: The library does not configure any logging framework; it uses `System.err` for CLI errors.
+- **Immutable data**: All public domain classes are immutable.
 
-`scripts/Check.java` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
+## Future work
 
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- Support for Shenandoah and other collectors.
+- Chart generation from summary data.
+- More sophisticated advice based on allocation rate and pause distribution.
