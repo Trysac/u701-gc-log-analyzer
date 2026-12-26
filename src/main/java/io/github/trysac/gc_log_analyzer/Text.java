@@ -1,27 +1,25 @@
 package io.github.trysac.gc_log_analyzer;
 
-import java.util.Locale;
 import java.util.Objects;
 
-/** Text helpers of this library. */
+/** Helpers for log line preprocessing. */
 public final class Text {
-
   private Text() {}
 
   /**
-   * Trims surrounding whitespace and lower-cases the text.
+   * Removes the outer square brackets from a decoration token and trims the content.
    *
-   * @param input the text to normalize
-   * @return the trimmed, lower-cased text
-   * @throws BlankInputException when nothing is left after trimming, instead of an empty string
-   * @throws NullPointerException when {@code input} is null
+   * @param decoration the bracketed token, e.g. "[1.234s]"
+   * @return the content without brackets, trimmed
+   * @throws GcLogException if the token does not start and end with brackets
    */
-  public static String normalize(String input) {
-    Objects.requireNonNull(input, "input");
-    String trimmed = input.strip();
-    if (trimmed.isEmpty()) {
-      throw new BlankInputException();
+  public static String stripBrackets(String decoration) {
+    Objects.requireNonNull(decoration, "decoration");
+    if (decoration.length() < 2
+        || decoration.charAt(0) != '['
+        || decoration.charAt(decoration.length() - 1) != ']') {
+      throw new GcLogException("invalid decoration: " + decoration);
     }
-    return trimmed.toLowerCase(Locale.ROOT);
+    return decoration.substring(1, decoration.length() - 1).trim();
   }
 }
