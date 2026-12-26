@@ -3,7 +3,9 @@ package io.github.trysac.gc_log_analyzer;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,7 @@ public final class GcLogParser {
   private static final int MAX_LINE_LENGTH = 10_000;
   private static final int MAX_EVIDENCE_LINES_PER_ADVICE = 10;
   private static final int MAX_UNRECOGNIZED_EXAMPLES = 5;
+  private static final int LEAK_WINDOW = 5;
 
   private static final Pattern UPTIME_PATTERN = Pattern.compile("^(\\d+(?:\\.\\d+)?)s$");
   private static final Pattern GC_EVENT_PATTERN = Pattern.compile("^GC\\((\\d+)\\)\\s+(.*)$");
@@ -161,6 +164,8 @@ public final class GcLogParser {
     double minUptime = Double.MAX_VALUE;
     double maxUptime = Double.MIN_VALUE;
     boolean hasUptime = false;
+    Deque<String> lastFullLines = new ArrayDeque<>();
+    Deque<Double> lastFullAfterMb = new ArrayDeque<>();
 
     for (String rawLine : (Iterable<String>) lines::iterator) {
       String line = rawLine.strip();
@@ -185,6 +190,10 @@ public final class GcLogParser {
       }
       // Extract decorations and message
       List<String> decorations = extractDecorations(line);
+      if (isStartLine(decorations)) {
+        // "[gc,start]" lines announce a pause; the matching end line carries the figures.
+        continue;
+      }
       String message = extractMessage(line);
       if (message == null) {
         unrecognizedCount++;
@@ -250,6 +259,17 @@ public final class GcLogParser {
       if (event.getCause().contains("Allocation Stall")) {
         addEvidence(adviceEvidence, "zgc-stall", line);
       }
+      if (event.getKind() == GcEvent.Kind.FULL && event.getAfterMb() > 0) {
+        lastFullLines.addLast(line);
+        lastFullAfterMb.addLast(event.getAfterMb());
+        if (lastFullLines.size() > LEAK_WINDOW) {
+          lastFullLines.removeFirst();
+          lastFullAfterMb.removeFirst();
+        }
+      }
+    }
+    if (isGrowing(lastFullAfterMb)) {
+      adviceEvidence.put("possible-leak", new ArrayList<>(lastFullLines));
     }
     if (!hasUptime) {
       minUptime = 0;
@@ -263,6 +283,31 @@ public final class GcLogParser {
         adviceEvidence,
         minUptime,
         maxUptime);
+  }
+
+  private static boolean isStartLine(List<String> decorations) {
+    for (String decoration : decorations) {
+      String tags = Text.stripBrackets(decoration).replace(" ", "");
+      if (tags.equals("gc,start") || tags.endsWith(",start")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** True when the last {@link #LEAK_WINDOW} full-GC heap sizes strictly increase. */
+  private static boolean isGrowing(Deque<Double> afterMb) {
+    if (afterMb.size() < LEAK_WINDOW) {
+      return false;
+    }
+    Double previous = null;
+    for (double current : afterMb) {
+      if (previous != null && current <= previous) {
+        return false;
+      }
+      previous = current;
+    }
+    return true;
   }
 
   private static List<String> extractDecorations(String line) {

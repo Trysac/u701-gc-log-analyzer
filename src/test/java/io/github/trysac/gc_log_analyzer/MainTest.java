@@ -75,16 +75,17 @@ class MainTest {
 
   @Test
   void analyzesRealJvmFixtureAndExceedsMaxPause() throws IOException, InterruptedException {
-    // real-gc.log was captured from a real JVM started with -Xlog:gc*
-    Path fixture = Path.of("src", "test", "resources", "fixtures", "real-gc.log");
+    // real-jvm-g1.log was captured from JDK 25 with -Xlog:gc*:file=...:uptime,level,tags
+    Path fixture = Path.of("src", "test", "resources", "fixtures", "real-jvm-g1.log");
     Process jsonProcess = start(fixture.toString(), "--json");
     String jsonOutput = output(jsonProcess);
     int jsonExit = jsonProcess.waitFor();
     assertEquals(0, jsonExit, jsonOutput);
     assertTrue(jsonOutput.contains("\"collector\": \"G1\""));
-    assertTrue(jsonOutput.contains("\"p50PauseMs\": 2.345"));
-    assertTrue(jsonOutput.contains("\"p99PauseMs\": 5.678"));
-    assertTrue(jsonOutput.contains("\"maxPauseMs\": 5.678"));
+    assertTrue(jsonOutput.contains("\"pauseCount\": 32"));
+    assertTrue(jsonOutput.contains("\"p50PauseMs\": 0.853"));
+    assertTrue(jsonOutput.contains("\"p99PauseMs\": 85.775"));
+    assertTrue(jsonOutput.contains("\"maxPauseMs\": 85.775"));
 
     Path slowLog = tempDir.resolve("slow.log");
     Files.writeString(

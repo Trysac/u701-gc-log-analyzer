@@ -43,7 +43,7 @@ public final class Advisor {
               lines));
     }
     if (isPossibleLeak(events)) {
-      List<String> lines = getLeakEvidence(events);
+      List<String> lines = evidence.getOrDefault("possible-leak", Collections.emptyList());
       adviceList.add(
           new Advice(
               "possible-leak",
@@ -79,20 +79,5 @@ public final class Advisor {
       }
     }
     return true;
-  }
-
-  private static List<String> getLeakEvidence(List<GcEvent> events) {
-    List<GcEvent> fullEvents = new ArrayList<>();
-    for (GcEvent event : events) {
-      if (event.getKind() == GcEvent.Kind.FULL) {
-        fullEvents.add(event);
-      }
-    }
-    if (fullEvents.size() < 5) {
-      return Collections.emptyList();
-    }
-    // We don't have original lines in events, so we cannot provide exact evidence.
-    // For simplicity, we return empty list; in practice the parser would have collected the lines.
-    return Collections.emptyList();
   }
 }

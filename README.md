@@ -34,21 +34,23 @@ gc-log-analyzer gc.log --json
 gc-log-analyzer gc.log --max-pause-ms 50
 ```
 
-The parser reads logs produced with `-Xlog:gc*`. Example text output for the fixture `src/test/resources/fixtures/real-gc.log`:
+The parser reads logs produced with `-Xlog:gc*`. Example text output for the fixture `src/test/resources/fixtures/real-jvm-g1.log` (captured from JDK 25; evidence and unrecognized examples truncated):
 
 ```
 Collector: G1
-Pause count: 5
-Total pause time: 13.824 ms
-P50 pause: 2.345 ms
-P99 pause: 5.678 ms
-Max pause: 5.678 ms
-Allocation rate: 37.14 MB/s
-Non-pause fraction: 99.0%
+Pause count: 32
+Total pause time: 155.857 ms
+P50 pause: 0.853 ms
+P99 pause: 85.775 ms
+Max pause: 85.775 ms
+Allocation rate: 5506.38 MB/s
+Non-pause fraction: 94.2%
+Unrecognized lines: 652
 Advice:
   [full-gc] Full GC detected; consider tuning heap size or GC policy to reduce full collections.
     Evidence:
-      [1.000s][info][gc] GC(3) Pause Full (System.gc()) 30M->10M(100M) 5.678ms
+      [2.554s][info][gc             ] GC(4) Pause Full (System.gc()) 406M->403M(512M) 5.930ms
+      ...
 ```
 
 Library example:
@@ -72,7 +74,7 @@ Public API summary:
 - `GcLogParser.Result` exposes `getEvents()`, `getCollector()`, `getUnrecognizedCount()`, `getUnrecognizedExamples()` (at most 5), `getAdviceEvidence()` (at most 10 lines per advice id), `getMinUptime()` and `getMaxUptime()` (both 0 when no uptime decoration is present).
 - `GcEvent` exposes `getEventId()`, `getCollector()`, `getKind()`, `getCause()`, `getBeforeMb()`, `getAfterMb()`, `getHeapMb()`, `getDurationMs()` and `getUptimeSeconds()` (null when no uptime decoration is present). `Collector` is `G1`, `Z`, `PARALLEL` or `UNKNOWN`. `Kind` is `YOUNG`, `FULL`, `ZGC_PAUSE_MARK_START`, `ZGC_PAUSE_MARK_END`, `ZGC_PAUSE_RELOCATE_START` or `OTHER`.
 - `GcSummary.compute(events, minUptime, maxUptime)` returns `pauseCount`, `totalPauseMs`, `p50PauseMs`, `p99PauseMs`, `maxPauseMs`, `allocationRateMbPerSec` and `nonPauseFraction`. Non-pause fraction is 0 when either uptime is null or max is not greater than min. Allocation rate is 0 when no consecutive events have usable uptime and heap values.
-- `Advisor.advise(events, evidence)` returns `Advice` objects with `id()`, `text()` and `evidence()`. `full-gc` is produced when a `FULL` event exists; `evacuation-failure` when a cause contains `To-space exhausted`; `zgc-stall` when a cause contains `Allocation Stall`; `possible-leak` when there are at least 5 `FULL` events with positive after-heap and the last five after-heap sizes are strictly increasing. Evidence for `possible-leak` is empty in this implementation. None of the advice texts names a JVM flag.
+- `Advisor.advise(events, evidence)` returns `Advice` objects with `id()`, `text()` and `evidence()`. `full-gc` is produced when a `FULL` event exists; `evacuation-failure` when a cause contains `To-space exhausted`; `zgc-stall` when a cause contains `Allocation Stall`; `possible-leak` when there are at least 5 `FULL` events with positive after-heap and the last five after-heap sizes are strictly increasing. Evidence for `possible-leak` is the log lines of the last five `FULL` events. None of the advice texts names a JVM flag.
 - `GcLogException` extends `IllegalArgumentException`. `BlankInputException` extends `GcLogException` with message `input line is blank`; the parser skips blank lines rather than throwing it. `Text.stripBrackets(String)` removes outer square brackets and trims, throwing `GcLogException` for invalid decoration.
 - `Main.run(args, out, err)` returns exit code 0 on success, 1 when `--max-pause-ms` is exceeded (nothing is printed), and 2 for usage, argument, file, parse or no-event errors. `--json` prints JSON; the default is text. Errors go to `err` with prefix `error:`.
 
@@ -84,7 +86,9 @@ Run all tests:
 mvn test
 ```
 
-The tests are in `src/test/java/io/github/trysac/gc_log_analyzer`. They include unit tests, in-process CLI tests, a separate-process CLI test using `ProcessBuilder` against `src/test/resources/fixtures/real-gc.log`, and a streaming test with 300,000 generated lines.
+The tests are in `src/test/java/io/github/trysac/gc_log_analyzer`. They include unit tests, in-process CLI tests, a separate-process CLI test using `ProcessBuilder` against `src/test/resources/fixtures/real-jvm-g1.log`, and a streaming test with 300,000 generated lines.
+
+To regenerate the real-JVM fixture, run a JDK 9+ program with `-Xlog:gc*:file=<path>:uptime,level,tags`. The committed fixture was produced with JDK 25, `-Xms512m -Xmx512m -XX:+UseG1GC` and a program that keeps about 200 MB live.
 
 ## Percentile rule
 
@@ -92,7 +96,7 @@ P50 and P99 use the nearest-rank method: for sorted pause durations of length `n
 
 ## Tested collectors
 
-G1 is covered by `src/test/resources/fixtures/real-gc.log`, which was captured from a real JVM started with `-Xlog:gc*`. ZGC and Parallel are covered by written fixtures in `GcLogParserTest`. A log without a `Using ...` line is reported as `UNKNOWN` and still produces pause figures.
+G1 is covered by `src/test/resources/fixtures/real-jvm-g1.log`, captured from a real JVM started with `-Xlog:gc*`. `src/test/resources/fixtures/written-g1.log` is hand-written with round numbers and is used only for parser shape tests, not as evidence of real JVM output. ZGC and Parallel are covered by written fixtures in `GcLogParserTest`. A log without a `Using ...` line is reported as `UNKNOWN` and still produces pause figures.
 
 ## License
 

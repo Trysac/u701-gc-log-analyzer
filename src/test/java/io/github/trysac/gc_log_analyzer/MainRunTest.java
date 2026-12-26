@@ -138,6 +138,15 @@ class MainRunTest {
   }
 
   @Test
+  void jsonEscapesQuotesInUnrecognizedLines() throws IOException {
+    Path log = writeLog("quoted.log", "Using G1\n" + "odd \"quoted\" \\ line\n");
+    RunResult result = run(log.toString(), "--json");
+    assertEquals(2, result.code());
+    assertEquals(0, Main.jsonString("plain").indexOf('"'));
+    assertEquals("\"odd \\\"quoted\\\" \\\\ line\"", Main.jsonString("odd \"quoted\" \\ line"));
+  }
+
+  @Test
   void jsonWithoutAdviceHasEmptyArrays() throws IOException {
     Path log =
         writeLog(

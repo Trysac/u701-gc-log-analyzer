@@ -105,6 +105,29 @@ public final class Main {
     }
   }
 
+  /** Returns the value as a quoted JSON string, escaping quotes, backslashes and control chars. */
+  static String jsonString(String value) {
+    StringBuilder sb = new StringBuilder("\"");
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      switch (c) {
+        case '"' -> sb.append("\\\"");
+        case '\\' -> sb.append("\\\\");
+        case '\n' -> sb.append("\\n");
+        case '\r' -> sb.append("\\r");
+        case '\t' -> sb.append("\\t");
+        default -> {
+          if (c < 0x20) {
+            sb.append(String.format("\\u%04x", (int) c));
+          } else {
+            sb.append(c);
+          }
+        }
+      }
+    }
+    return sb.append('"').toString();
+  }
+
   private static void printUsage(PrintStream err) {
     err.println("Usage: gc-log-analyzer <log-file> [--json] [--max-pause-ms <ms>]");
   }
@@ -164,7 +187,7 @@ public final class Main {
       sb.append("      \"text\": \"").append(a.text()).append("\",\n");
       sb.append("      \"evidence\": [\n");
       for (int j = 0; j < a.evidence().size(); j++) {
-        sb.append("        \"").append(a.evidence().get(j)).append("\"");
+        sb.append("        ").append(jsonString(a.evidence().get(j)));
         if (j < a.evidence().size() - 1) {
           sb.append(",");
         }
@@ -182,7 +205,7 @@ public final class Main {
     sb.append("    \"count\": ").append(result.getUnrecognizedCount()).append(",\n");
     sb.append("    \"examples\": [\n");
     for (int i = 0; i < result.getUnrecognizedExamples().size(); i++) {
-      sb.append("      \"").append(result.getUnrecognizedExamples().get(i)).append("\"");
+      sb.append("      ").append(jsonString(result.getUnrecognizedExamples().get(i)));
       if (i < result.getUnrecognizedExamples().size() - 1) {
         sb.append(",");
       }

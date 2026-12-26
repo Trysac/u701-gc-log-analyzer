@@ -43,7 +43,7 @@ class GcLogParserTest {
   @Test
   void parsesPaddedTags() {
     String line =
-        "[1.000s][info][gc,start    ] GC(2) Pause Young (Allocation Failure) 20M->10M(200M) 5.0ms";
+        "[1.000s][info][gc         ] GC(2) Pause Young (Allocation Failure) 20M->10M(200M) 5.0ms";
     GcLogParser.Result result = GcLogParser.parse(Stream.of(line));
     assertEquals(1, result.getEvents().size());
   }
@@ -111,6 +111,31 @@ class GcLogParserTest {
     assertTrue(result.getAdviceEvidence().containsKey("full-gc"));
     assertEquals(1, result.getAdviceEvidence().get("full-gc").size());
     assertEquals(line1, result.getAdviceEvidence().get("full-gc").get(0));
+  }
+
+  @Test
+  void keepsLastFiveFullGcLinesAsLeakEvidenceWhenGrowing() {
+    StringBuilder log = new StringBuilder("Using G1\n");
+    int[] after = {10, 12, 14, 16, 18};
+    for (int i = 0; i < after.length; i++) {
+      log.append(
+          "[%d.0s][info][gc] GC(%d) Pause Full (System.gc()) 40M->%dM(100M) 5.0ms\n"
+              .formatted(i + 1, i, after[i]));
+    }
+    GcLogParser.Result result = GcLogParser.parse(log.toString().lines());
+    assertEquals(5, result.getAdviceEvidence().get("possible-leak").size());
+    assertTrue(result.getAdviceEvidence().get("possible-leak").get(4).contains("GC(4)"));
+  }
+
+  @Test
+  void startLinesAreNotCountedAsUnrecognized() {
+    String log =
+        "Using G1\n"
+            + "[1.0s][info][gc,start    ] GC(1) Pause Young (Normal) (G1 Evacuation Pause)\n"
+            + "[1.0s][info][gc          ] GC(1) Pause Young (Normal) (G1 Evacuation Pause) 24M->4M(256M) 3.0ms\n";
+    GcLogParser.Result result = GcLogParser.parse(log.lines());
+    assertEquals(0, result.getUnrecognizedCount());
+    assertEquals(1, result.getEvents().size());
   }
 
   @Test
